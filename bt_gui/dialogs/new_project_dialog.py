@@ -67,7 +67,7 @@ class NewProjectDialog(ctk.CTkToplevel):
         title_label = ctk.CTkLabel(
             main_frame,
             text="创建新项目",
-            font=("Arial", 18, "bold"),
+            font=Theme.get_canvas_font(18, "bold"),
             text_color=self._dark_colors['text_primary']
         )
         title_label.pack(pady=(0, 20))
@@ -78,7 +78,7 @@ class NewProjectDialog(ctk.CTkToplevel):
         name_label = ctk.CTkLabel(
             form_frame,
             text="项目名称:",
-            font=("Arial", 12),
+            font=Theme.get_font('base'),
             text_color=self._dark_colors['text_primary']
         )
         name_label.grid(row=0, column=0, sticky="w", pady=5)
@@ -94,7 +94,7 @@ class NewProjectDialog(ctk.CTkToplevel):
         location_label = ctk.CTkLabel(
             form_frame,
             text="保存位置:",
-            font=("Arial", 12),
+            font=Theme.get_font('base'),
             text_color=self._dark_colors['text_primary']
         )
         location_label.grid(row=1, column=0, sticky="w", pady=5)
@@ -123,7 +123,7 @@ class NewProjectDialog(ctk.CTkToplevel):
         desc_label = ctk.CTkLabel(
             form_frame,
             text="项目描述:",
-            font=("Arial", 12),
+            font=Theme.get_font('base'),
             text_color=self._dark_colors['text_primary']
         )
         desc_label.grid(row=2, column=0, sticky="w", pady=5)
@@ -139,7 +139,7 @@ class NewProjectDialog(ctk.CTkToplevel):
         script_label = ctk.CTkLabel(
             form_frame,
             text="导入脚本:",
-            font=("Arial", 12),
+            font=Theme.get_font('base'),
             text_color=self._dark_colors['text_primary']
         )
         script_label.grid(row=3, column=0, sticky="w", pady=5)
@@ -175,7 +175,7 @@ class NewProjectDialog(ctk.CTkToplevel):
             fg_color=self._dark_colors['primary'],
             hover_color=self._dark_colors['primary_hover'],
             text_color="white",
-            font=("Arial", 12, "bold"),
+            font=Theme.get_canvas_font(12, "bold"),
             command=self._on_create
         )
         create_button.pack(side="left", padx=10)
@@ -188,7 +188,7 @@ class NewProjectDialog(ctk.CTkToplevel):
             fg_color=self._dark_colors['bg_tertiary'],
             hover_color=self._dark_colors['border'],
             text_color=self._dark_colors['text_primary'],
-            font=("Arial", 12),
+            font=Theme.get_font('base'),
             command=self._on_cancel
         )
         cancel_button.pack(side="left", padx=10)

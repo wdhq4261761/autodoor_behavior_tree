@@ -1,8 +1,8 @@
 {
-    "version": "2.1.0",
-    "expire_date": "2029-08-30",
+    "version": "2.1.1",
+    "expire_date": "2026-11-30",
     "force_update": false,
-    "build_type": "release",
+    "build_type": "debug",
     
     "github": {
         "owner": "wdhq4261761",

@@ -885,7 +885,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                         end_y - 15,
                         text=str(order_num),
                         fill=self._dark_colors['text_secondary'],
-                        font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                        font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                         tags="connection_order"
                     )
                     self.connection_order_items[(parent_id, child_id)] = text_id
@@ -1080,7 +1080,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                             end_y - 15,
                             text=str(order),
                             fill=self._dark_colors['text_secondary'],
-                            font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                            font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                             tags="connection_order"
                         )
                         self.connection_order_items[conn_key] = text_id
@@ -1135,7 +1135,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                 end_y - 15,
                 text=str(order_num),
                 fill=self._dark_colors['text_secondary'],
-                font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                 tags="connection_order"
             )
             self.connection_order_items[conn_key] = text_id
@@ -1208,7 +1208,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                             end_y - 15,
                             text=str(order),
                             fill=self._dark_colors['text_secondary'],
-                            font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                            font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                             tags="connection_order"
                         )
                         self.connection_order_items[conn_key] = text_id

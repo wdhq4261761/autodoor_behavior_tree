@@ -1,6 +1,7 @@
 import customtkinter as ctk
 from typing import List
 from bt_utils.log_manager import LogManager, LogEntry
+from ..theme import Theme
 
 
 class LogPanel(ctk.CTkFrame):
@@ -70,7 +71,7 @@ class LogPanel(ctk.CTkFrame):
         self._title_label = ctk.CTkLabel(
             toolbar, 
             text="运行日志",
-            font=("", 12, "bold")
+            font=Theme.get_canvas_font(12, "bold")
         )
         self._title_label.pack(side="left", expand=True)
         

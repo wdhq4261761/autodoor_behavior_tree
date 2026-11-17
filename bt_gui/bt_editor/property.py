@@ -2860,7 +2860,7 @@ class PropertyPanel(ctk.CTkFrame):
         empty_icon = ctk.CTkLabel(
             empty_frame,
             text="◇",
-            font=("Arial", 32),
+            font=Theme.get_canvas_font(32),
             text_color=self._dark_colors['border']
         )
         empty_icon.pack(pady=(Theme.DIMENSIONS['spacing_xl'], Theme.DIMENSIONS['spacing_md']))

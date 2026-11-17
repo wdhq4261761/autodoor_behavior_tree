@@ -1,5 +1,6 @@
 import customtkinter as ctk
 from typing import Callable, Optional, Dict
+from ..theme import Theme
 
 
 class TabButton(ctk.CTkFrame):
@@ -41,7 +42,7 @@ class TabButton(ctk.CTkFrame):
             text=self.ICON_RUN,
             width=24,
             height=24,
-            font=("Arial", 10),
+            font=Theme.get_font('xs'),
             fg_color="transparent",
             hover_color=("gray70", "gray30"),
             command=self._on_run_stop_click
@@ -74,7 +75,7 @@ class TabButton(ctk.CTkFrame):
         self._status_indicator = ctk.CTkLabel(
             self,
             text="",
-            font=("Arial", 8),
+            font=Theme.get_canvas_font(8),
             text_color="#22c55e"
         )
         self._status_indicator.pack(side="left", padx=2)
@@ -84,7 +85,7 @@ class TabButton(ctk.CTkFrame):
             text=self.ICON_CLOSE,
             width=20,
             height=20,
-            font=("Arial", 8),
+            font=Theme.get_canvas_font(8),
             fg_color="transparent",
             hover_color=("gray70", "gray30"),
             text_color=("gray10", "gray90"),
@@ -271,7 +272,7 @@ class TabBar(ctk.CTkFrame):
             text="+",
             width=28,
             height=28,
-            font=("Arial", 14),
+            font=Theme.get_font('lg'),
             fg_color="transparent",
             hover_color=("gray70", "gray30"),
             text_color=("gray10", "gray90"),
