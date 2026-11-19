@@ -132,8 +132,15 @@ class MouseClickNode(ActionNode):
             if self._actual_duration is None:
                 self._actual_duration = get_random_duration(duration, duration_random)
 
-            context.execute_mouse_click(button, position, action, self._actual_duration,
-                                        x_float=self.x_float, y_float=self.y_float)
+            if not context.execute_mouse_click(button, position, action, self._actual_duration,
+                                               x_float=self.x_float, y_float=self.y_float):
+                self._release_button()
+                LogManager.instance().log_failure(
+                    node_type="鼠标点击节点",
+                    node_name=self.name,
+                    reason="输入后端不可用，点击未执行"
+                )
+                return NodeStatus.FAILURE
 
             if action == "down":
                 self._button_pressed = True
@@ -182,8 +189,15 @@ class MouseClickNode(ActionNode):
 
         if self._actual_duration is None:
             self._actual_duration = get_random_duration(duration, duration_random)
-        context.execute_mouse_click(button, position, action, self._actual_duration,
-                                    x_float=self.x_float, y_float=self.y_float)
+        if not context.execute_mouse_click(button, position, action, self._actual_duration,
+                                           x_float=self.x_float, y_float=self.y_float):
+            self._release_button()
+            LogManager.instance().log_failure(
+                node_type="鼠标点击节点",
+                node_name=self.name,
+                reason="输入后端不可用，点击未执行"
+            )
+            return NodeStatus.FAILURE
 
         if action == "down":
             self._button_pressed = True

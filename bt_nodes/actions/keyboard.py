@@ -51,7 +51,13 @@ class KeyPressNode(ActionNode):
                 return self._non_blocking_press(context)
             else:
                 actual_duration = get_random_duration(duration, duration_random)
-                context.execute_key_press(key, action, actual_duration)
+                if not context.execute_key_press(key, action, actual_duration):
+                    LogManager.instance().log_failure(
+                        node_type="按键节点",
+                        node_name=self.name,
+                        reason="输入后端不可用，按键未执行"
+                    )
+                    return NodeStatus.FAILURE
                 LogManager.instance().log_success(
                     node_type="按键节点",
                     node_name=self.name
@@ -74,7 +80,13 @@ class KeyPressNode(ActionNode):
         duration_random = self.config.get_int("duration_random", 0)
 
         if not self._key_started:
-            context.execute_key_press(key, "down", 0)
+            if not context.execute_key_press(key, "down", 0):
+                LogManager.instance().log_failure(
+                    node_type="按键节点",
+                    node_name=self.name,
+                    reason="输入后端不可用，按键未执行"
+                )
+                return NodeStatus.FAILURE
             self._key_started = True
             self._start_time = time.time() * 1000
             self._actual_duration = get_random_duration(duration, duration_random)

@@ -310,22 +310,25 @@ class ExecutionContext:
         from bt_utils.input_manager import InputControllerManager
         return InputControllerManager()
 
-    def execute_key_press(self, key: str, action: str = "press", duration: int = 0) -> None:
-        """执行按键操作"""
+    def execute_key_press(self, key: str, action: str = "press", duration: int = 0) -> bool:
+        """执行按键操作；输入后端不可用时返回 False。"""
         manager = self._get_input_manager()
         kwargs = {}
         if manager.get_keyboard_method() == "bg" and self._bound_window:
             kwargs["hwnd"] = self._bound_window
         engine = manager.get_keyboard_engine(**kwargs)
-        if engine:
-            engine.key_press(key, action, duration)
+        if engine is None:
+            LogManager.debug_print("[WARN] [CTX] key_press: 引擎为空，未执行按键")
+            return False
 
+        engine.key_press(key, action, duration)
         self._screenshot_cache.clear()
+        return True
 
     def execute_mouse_click(self, button: str = "left", position: tuple = None,
                            action: str = "press", duration: int = 0,
-                           x_float: int = 0, y_float: int = 0) -> None:
-        """执行鼠标点击（全局自动坐标转换）"""
+                           x_float: int = 0, y_float: int = 0) -> bool:
+        """执行鼠标点击（全局自动坐标转换）；输入后端不可用时返回 False。"""
         manager = self._get_input_manager()
         mouse_method = manager.get_mouse_method()
 
@@ -347,12 +350,13 @@ class ExecutionContext:
 
         engine = manager.get_mouse_engine(**kwargs)
 
-        if engine:
-            engine.mouse_click(button, position, action, duration)
-        else:
-            LogManager.debug_print(f"[WARN] [CTX] mouse_click: 引擎为空，未执行点击")
+        if engine is None:
+            LogManager.debug_print("[WARN] [CTX] mouse_click: 引擎为空，未执行点击")
+            return False
 
+        engine.mouse_click(button, position, action, duration)
         self._screenshot_cache.clear()
+        return True
 
     def execute_mouse_move(self, position: tuple, relative: bool = False,
                            x_float: int = 0, y_float: int = 0) -> None:
