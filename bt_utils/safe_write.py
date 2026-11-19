@@ -10,10 +10,16 @@ def atomic_write_text(path, text, encoding="utf-8"):
     directory = os.path.dirname(os.path.abspath(path))
     fd, tmp_path = tempfile.mkstemp(prefix=".tmp-", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding=encoding, newline="\n") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
+        try:
+            stream = os.fdopen(fd, "w", encoding=encoding, newline="\n")
+        except BaseException:
+            # fdopen 失败时句柄仍打开，须先关闭，否则 Windows 下无法删除临时文件
+            os.close(fd)
+            raise
+        with stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(tmp_path, path)
     except BaseException:
         # 任何失败都清理临时文件，保证原目标文件保持不变
@@ -48,8 +54,17 @@ def swap_directory(staged_dir, target_dir, backup_suffix=".bak"):
     os.rename(target_dir, backup)
     try:
         os.rename(staged_dir, target_dir)
-    except BaseException:
-        # 第二次重命名失败：恢复备份后重新抛出
-        os.rename(backup, target_dir)
+    except BaseException as exc:
+        # 第二次重命名失败：先尝试恢复备份；回滚也失败则提示备份位置
+        try:
+            os.rename(backup, target_dir)
+        except BaseException as rollback_exc:
+            raise RuntimeError(
+                f"目录替换失败且回滚失败，原数据备份保留在: {backup}（{rollback_exc}）"
+            ) from exc
         raise
-    _remove(backup)
+    # 替换已成功，清理备份失败不应影响结果
+    try:
+        _remove(backup)
+    except OSError:
+        pass

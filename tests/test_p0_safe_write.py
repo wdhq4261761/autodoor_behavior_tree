@@ -27,6 +27,20 @@ def test_atomic_write_keeps_original_when_replace_fails(tmp_path, monkeypatch):
     assert not [p for p in os.listdir(tmp_path) if p.startswith(".tmp-")]
 
 
+def test_atomic_write_closes_fd_when_fdopen_fails(tmp_path, monkeypatch):
+    target = tmp_path / "a.txt"
+    target.write_text("old", encoding="utf-8")
+
+    def boom(*args, **kwargs):
+        raise OSError("fdopen failed")
+
+    monkeypatch.setattr(os, "fdopen", boom)
+    with pytest.raises(OSError):
+        atomic_write_text(str(target), "new")
+    assert target.read_text(encoding="utf-8") == "old"
+    assert not [p for p in os.listdir(tmp_path) if p.startswith(".tmp-")]
+
+
 def test_atomic_write_json_roundtrip(tmp_path):
     target = tmp_path / "a.json"
     atomic_write_json(str(target), {"名称": "项目", "值": 1})
@@ -46,4 +60,29 @@ def test_swap_directory_replaces_and_cleans_backup(tmp_path):
     assert (target / "new.txt").exists()
     assert not (target / "old.txt").exists()
     assert not staged.exists()
+    assert not [p for p in os.listdir(tmp_path) if ".bak" in p]
+
+
+def test_swap_directory_rolls_back_when_second_rename_fails(tmp_path, monkeypatch):
+    target = tmp_path / "project"
+    target.mkdir()
+    (target / "old.txt").write_text("old", encoding="utf-8")
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new.txt").write_text("new", encoding="utf-8")
+
+    real_rename = os.rename
+    calls = {"count": 0}
+
+    def flaky_rename(src, dst):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise OSError("second rename failed")
+        return real_rename(src, dst)
+
+    monkeypatch.setattr(os, "rename", flaky_rename)
+    with pytest.raises(OSError):
+        swap_directory(str(staged), str(target))
+    assert (target / "old.txt").exists()
+    assert not (target / "new.txt").exists()
     assert not [p for p in os.listdir(tmp_path) if ".bak" in p]
