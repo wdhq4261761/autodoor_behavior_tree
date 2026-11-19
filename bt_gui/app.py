@@ -832,6 +832,15 @@ class BehaviorTreeApp(ctk.CTk):
                 except Exception:
                     pass
 
+        if hasattr(self, "script_editor") and self.script_editor.has_unsaved_changes():
+            result = messagebox.askyesnocancel(
+                "保存脚本", "脚本有未保存的修改，是否保存？", parent=self
+            )
+            if result is None:
+                return
+            if result and not self.script_editor._save_script():
+                return
+
         # 停止所有已启动的插件
         if hasattr(self, '_plugin_loader') and self._plugin_loader:
             try:
