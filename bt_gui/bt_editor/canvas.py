@@ -1532,18 +1532,10 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
             
             self.add_node(node_id, node_type, x, y, name, config, enabled)
         
-        for node_id, node_data in nodes_data.items():
-            children = node_data.get("children", [])
-            for child_info in children:
-                if isinstance(child_info, dict):
-                    child_id = child_info.get("id", "")
-                else:
-                    child_id = child_info
-                if child_id:
-                    self.add_connection(node_id, child_id)
-        
-            if "child" in node_data:
-                self.add_connection(node_id, node_data["child"])
+        from bt_core.serializer import Serializer
+        for parent_id, child_id in Serializer.iter_edges(tree_data):
+            if parent_id in self.nodes and child_id in self.nodes:
+                self.add_connection(parent_id, child_id)
         
         if root_id and root_id in self.nodes:
             self.root_node = root_id
