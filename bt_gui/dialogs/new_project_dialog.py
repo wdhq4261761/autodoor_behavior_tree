@@ -229,6 +229,15 @@ class NewProjectDialog(ctk.CTkToplevel):
             messagebox.showwarning("提示", "请选择保存位置")
             return
         
+        project_root = os.path.join(location, name)
+        if os.path.isdir(project_root) and os.listdir(project_root):
+            from tkinter import messagebox
+            messagebox.showwarning(
+                "项目已存在",
+                f"目录已存在且非空：\n{project_root}\n\n请更换名称，或先打开该项目。"
+            )
+            return
+        
         self.result = {
             "name": name,
             "location": location,
