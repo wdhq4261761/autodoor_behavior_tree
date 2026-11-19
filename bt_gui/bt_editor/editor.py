@@ -134,7 +134,8 @@ class BehaviorTreeEditor(ctk.CTkFrame):
             if result is None:
                 return
             if result:
-                self._save_tab(tab_id)
+                if not self._save_tab(tab_id):
+                    return
         
         if hasattr(instance, '_autosave_manager') and instance._autosave_manager:
             instance._autosave_manager.stop()
@@ -372,7 +373,7 @@ class BehaviorTreeEditor(ctk.CTkFrame):
     def _save_tab(self, tab_id: str):
         instance = self.tab_manager.get_tab(tab_id)
         if not instance or not instance.canvas:
-            return
+            return False
 
         if instance.engine:
             apply_window_state(getattr(instance.engine, "root_node", None), instance.canvas.nodes)
@@ -396,13 +397,14 @@ class BehaviorTreeEditor(ctk.CTkFrame):
                 json.dump(tree_data, f, ensure_ascii=False, indent=2)
         else:
             messagebox.showerror("错误", "无法保存：未指定文件路径或项目目录")
-            return
+            return False
         
         if hasattr(instance, '_autosave_manager') and instance._autosave_manager:
             instance._autosave_manager.clear_autosaves()
         
         instance.modified = False
         self._modified = False
+        return True
     
     def import_project_to_new_tab(self, project_path: str) -> Optional[str]:
         from bt_utils.project_manager import ProjectManager
