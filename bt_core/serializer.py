@@ -105,6 +105,8 @@ class Serializer:
 
         if connections:
             for conn in connections:
+                if not isinstance(conn, dict):
+                    continue
                 parent_id = conn.get("parent_id")
                 child_id = conn.get("child_id")
                 if parent_id in nodes and child_id in nodes:

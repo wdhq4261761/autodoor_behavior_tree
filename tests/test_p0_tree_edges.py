@@ -45,3 +45,9 @@ def test_deserialize_uses_top_level_connections():
 
     assert root is not None
     assert len(root.children) == 1
+
+
+def test_non_dict_connection_is_ignored():
+    data = _tree(connections=["bad"])
+
+    assert list(Serializer.iter_edges(data)) == []
