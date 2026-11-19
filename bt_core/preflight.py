@@ -141,8 +141,9 @@ def validate_tree_data(tree_data: Any,
 
     for node_id, node_data in nodes.items():
         node_type = node_data.get("type") if isinstance(node_data, dict) else None
+        resolved_type = NodeRegistry.resolve_type(node_type) if isinstance(node_type, str) else node_type
         if not isinstance(node_type, str) or not node_type \
-                or NodeRegistry.get(node_type) is None:
+                or NodeRegistry.get(resolved_type) is None:
             display = node_type if isinstance(node_type, str) and node_type else "（缺失）"
             report.add(
                 "error", "UNKNOWN_NODE_TYPE",
@@ -151,7 +152,7 @@ def validate_tree_data(tree_data: Any,
             )
             continue
 
-        resource_spec = _RESOURCE_KEYS.get(node_type)
+        resource_spec = _RESOURCE_KEYS.get(resolved_type)
         if not resource_spec:
             continue
         path_key, label = resource_spec
