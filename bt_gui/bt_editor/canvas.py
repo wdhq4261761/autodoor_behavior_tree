@@ -1593,6 +1593,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
     def get_tree_data(self) -> Dict[str, Any]:
         from bt_core.constants import ProjectConstants
         from bt_core.serializer import Serializer
+        from bt_core.registry import NodeRegistry
 
         nodes_data = {}
 
@@ -1606,7 +1607,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
 
             node_dict = {
                 "id": node_id,
-                "type": node.node_type,
+                "type": NodeRegistry.resolve_type(node.node_type),
                 "name": getattr(node, 'name', ''),
                 "enabled": getattr(node, 'enabled', True),
                 "config": node_config,
