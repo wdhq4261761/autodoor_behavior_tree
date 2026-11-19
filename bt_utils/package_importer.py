@@ -159,7 +159,18 @@ class PackageImporter:
         project_name = new_name or self.get_project_name(zip_path)
         if not project_name:
             project_name = os.path.splitext(os.path.basename(zip_path))[0]
-        
+
+        # 项目名会拼进 target_dir，必须拒绝路径分隔符、盘符和 . / .. 等越界名称，
+        # 否则恶意包可借 overwrite=True 替换 target_dir 之外的目录。
+        if (
+            not project_name
+            or project_name in (".", "..")
+            or "/" in project_name
+            or "\\" in project_name
+            or os.path.basename(project_name) != project_name
+        ):
+            return False, "无效的项目名称", None
+
         project_root = os.path.join(target_dir, project_name)
         
         if os.path.exists(project_root) and not overwrite:

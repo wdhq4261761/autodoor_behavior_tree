@@ -59,3 +59,19 @@ def test_import_failure_keeps_existing_project(tmp_path, monkeypatch):
     assert ok is False
     assert (existing / "keep.txt").read_text(encoding="utf-8") == "keep"
     assert not [p for p in os.listdir(target) if p.startswith(".import-")]
+
+
+def test_import_rejects_project_name_escaping_target(tmp_path):
+    package = tmp_path / "evil.zip"
+    _make_package(package, name="../escape")
+
+    target = tmp_path / "target"
+    target.mkdir()
+
+    ok, message, path = PackageImporter().import_from_zip(
+        str(package), str(target), overwrite=True
+    )
+
+    assert ok is False
+    assert message == "无效的项目名称"
+    assert not (tmp_path / "escape").exists()
