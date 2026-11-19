@@ -13,6 +13,15 @@ from bt_plugins.loader import PluginLoader
 from bt_utils.resource_manager import ensure_user_plugin_dir
 
 
+def merge_config_values(schema: dict, saved: dict | None) -> dict:
+    """以已保存值为准，缺失项回退到 schema 默认值。"""
+    saved = saved or {}
+    return {
+        key: saved.get(key, spec.get("default"))
+        for key, spec in schema.items()
+    }
+
+
 class PluginCard(ctk.CTkFrame):
     """单个插件的卡片组件"""
 
@@ -135,11 +144,18 @@ class PluginCard(ctk.CTkFrame):
             schema = self._get_plugin_schema()
             if not schema:
                 return
+            try:
+                from config.settings_manager import get_settings_manager
+                saved = get_settings_manager().get(f"plugins.{self.plugin_info.name}", {}) or {}
+            except Exception as e:
+                print(f"[PluginCard] 读取插件配置失败: {e}")
+                saved = {}
             self._config_editor = PluginConfigEditor(
                 self._config_frame,
                 schema=schema,
                 plugin_name=self.plugin_info.name,
-                on_change=self._on_config_changed
+                on_change=self._on_config_changed,
+                initial_values=saved,
             )
             self._config_editor.pack(fill="x", padx=12, pady=4)
             self._config_frame.pack(fill="x")
@@ -460,11 +476,12 @@ class PluginConfigEditor(ctk.CTkFrame):
     """
 
     def __init__(self, master, schema: dict, plugin_name: str,
-                 on_change=None, **kwargs):
+                 on_change=None, initial_values: dict | None = None, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
         self._schema = schema or {}
         self._plugin_name = plugin_name
         self._on_change = on_change
+        self._initial_values = merge_config_values(self._schema, initial_values)
         self._widgets = {}   # key → widget
         self._vars = {}      # key → variable
 
@@ -502,7 +519,7 @@ class PluginConfigEditor(ctk.CTkFrame):
     def _create_widget_for_type(self, parent, key, spec):
         """根据 type 创建对应的 widget"""
         spec_type = spec.get("type", "text")
-        default = spec.get("default")
+        default = self._initial_values.get(key, spec.get("default"))
 
         if spec_type == "bool":
             var = ctk.StringVar(value="1" if default else "0")
@@ -547,7 +564,7 @@ class PluginConfigEditor(ctk.CTkFrame):
     def _on_value_changed(self, key, value=None):
         """配置项变更回调"""
         if self._on_change:
-            self._on_change(self._plugin_name, key, self.get_values())
+            self._on_change(self._plugin_name, key, {key: self.get_values()[key]})
 
     def get_values(self) -> dict:
         """获取所有配置项的当前值"""
