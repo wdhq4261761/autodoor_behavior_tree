@@ -25,6 +25,9 @@ class ResourceService:
 
     CACHE_DIR = ProjectConstants.RESOURCE_DIRS.get('cache', 'cache')
 
+    # 不参与未引用资源清理的目录类型：docs 为用户文档，cache 为隔离区
+    CLEANUP_SKIP_TYPES = {"docs", "cache"}
+
     # 缓存移动失败日志去重限频：键=(源文件名,错误), 值=上次记录时间
     _move_fail_logged: Dict[str, float] = {}
     _MOVE_FAIL_SUPPRESS_SEC = 5.0
@@ -262,6 +265,14 @@ class ResourceService:
         return list(set(cls.TYPE_DIR_MAP.values()))
     
     @classmethod
+    def get_cleanup_resource_dirs(cls) -> List[str]:
+        """仅返回允许被清理的资源目录；docs/cache 永远不参与未引用清理。"""
+        return [
+            rel_dir for type_name, rel_dir in cls.TYPE_DIR_MAP.items()
+            if type_name not in cls.CLEANUP_SKIP_TYPES
+        ]
+    
+    @classmethod
     def cleanup_unreferenced_files(cls, 
                                     project_root: str, 
                                     referenced_files: Set[str]) -> List[str]:
@@ -273,7 +284,7 @@ class ResourceService:
         abs_project_root = os.path.abspath(project_root)
         abs_referenced = set(os.path.normpath(os.path.abspath(f)) for f in referenced_files)
         
-        resource_dirs = cls.get_project_resource_dirs()
+        resource_dirs = cls.get_cleanup_resource_dirs()
         
         for rel_dir in resource_dirs:
             abs_dir = os.path.normpath(os.path.join(abs_project_root, rel_dir))
@@ -353,6 +364,8 @@ class ResourceService:
         
         try:
             shutil.move(abs_file_path, cache_path)
+            # 隔离计时从移入时刻开始，避免沿用原 mtime 被 7 天规则立即判定过期
+            os.utime(cache_path, None)
             return cache_path
         except Exception as e:
             # 同一文件同一错误去重 + 节流，避免批量失败时刷屏
