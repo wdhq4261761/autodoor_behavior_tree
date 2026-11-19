@@ -86,3 +86,33 @@ def test_swap_directory_rolls_back_when_second_rename_fails(tmp_path, monkeypatc
     assert (target / "old.txt").exists()
     assert not (target / "new.txt").exists()
     assert not [p for p in os.listdir(tmp_path) if ".bak" in p]
+
+
+def test_swap_directory_reports_backup_when_rollback_also_fails(tmp_path, monkeypatch):
+    target = tmp_path / "project"
+    target.mkdir()
+    (target / "old.txt").write_text("old", encoding="utf-8")
+    staged = tmp_path / "staged"
+    staged.mkdir()
+    (staged / "new.txt").write_text("new", encoding="utf-8")
+
+    real_rename = os.rename
+    calls = {"count": 0}
+
+    def flaky_rename(src, dst):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return real_rename(src, dst)
+        if calls["count"] == 2:
+            raise OSError("swap failed")
+        raise OSError("rollback failed")
+
+    monkeypatch.setattr(os, "rename", flaky_rename)
+    with pytest.raises(RuntimeError) as excinfo:
+        swap_directory(str(staged), str(target))
+    assert ".bak" in str(excinfo.value)
+    assert "swap failed" in str(excinfo.value.__cause__)
+    assert not target.exists()
+    backup = tmp_path / "project.bak"
+    assert backup.exists()
+    assert (backup / "old.txt").exists()
