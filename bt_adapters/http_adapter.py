@@ -38,6 +38,9 @@ class HTTPResponse:
 class HTTPAdapter(BaseAdapter):
     """HTTP/REST 协议适配器"""
 
+    # 幂等方法可安全自动重放；非幂等方法只尝试一次
+    IDEMPOTENT_METHODS = {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}
+
     @classmethod
     def get_adapter_level(cls) -> AdapterLevel:
         return AdapterLevel.REMOTE
@@ -90,7 +93,8 @@ class HTTPAdapter(BaseAdapter):
             headers: 请求头
             body: 请求体（dict 自动转 JSON）
             timeout_ms: 超时（毫秒），None 时回退到 config.read_timeout
-            retry_count: 重试次数，None 时回退到 config.max_retries
+            retry_count: 重试次数，仅对幂等方法（GET/HEAD/OPTIONS/PUT/DELETE）生效；
+                非幂等方法（POST/PATCH 等）只尝试一次。None 时回退到 config.max_retries
             retry_interval_ms: 重试间隔（毫秒），None 时回退到 config.retry_backoff_ms
 
         Returns:
@@ -122,11 +126,14 @@ class HTTPAdapter(BaseAdapter):
         timeout_s = timeout_ms / 1000.0
         last_exc = None
 
-        for attempt in range(retry_count + 1):
+        method_upper = method.upper()
+        max_attempts = retry_count + 1 if method_upper in self.IDEMPOTENT_METHODS else 1
+
+        for attempt in range(max_attempts):
             try:
                 start = time.time()
                 resp = self._session.request(
-                    method=method.upper(),
+                    method=method_upper,
                     url=url,
                     headers=headers,
                     json=json_body,
@@ -142,7 +149,7 @@ class HTTPAdapter(BaseAdapter):
                 )
             except requests.RequestException as e:
                 last_exc = e
-                if attempt < retry_count:
+                if attempt < max_attempts - 1:
                     time.sleep(retry_interval_ms / 1000.0)
 
         # 所有重试均失败
