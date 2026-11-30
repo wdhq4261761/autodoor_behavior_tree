@@ -35,11 +35,15 @@ class ServiceRegistry:
         with self._lock:
             return list(self._services.keys())
 
-    def start_all(self) -> None:
-        """启动所有服务"""
+    def start_all(self, exclude: set[str] | None = None) -> None:
+        """启动所有服务；exclude 中的服务名不启动。"""
+        exclude = exclude or set()
         # 锁内复制服务列表，锁外遍历调用，避免持锁执行服务方法导致死锁
         with self._lock:
-            services = list(self._services.items())
+            services = [
+                (name, svc) for name, svc in self._services.items()
+                if name not in exclude
+            ]
         for name, svc in services:
             try:
                 svc.start()

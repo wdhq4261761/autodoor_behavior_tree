@@ -114,14 +114,56 @@ class Theme:
         'plugin': {'bg': '#6B7280', 'hover': '#4B5563', 'text': '#FFFFFF'},
     }
     
+    # 中文字体候选：避免 CTk 默认 Roboto 缺失时被 GDI 链接到日文字体（显示旧字形）
+    FONT_FAMILY_CANDIDATES = (
+        "Microsoft YaHei UI",
+        "Microsoft YaHei",
+        "SimHei",
+    )
+
     @classmethod
     def get_font(cls, size_key='base'):
         size = cls.FONTS['sizes'].get(size_key, 12)
         return (cls.FONTS['family'], size)
+
+    @classmethod
+    def get_canvas_font(cls, size: int, weight: str = "normal"):
+        """Canvas create_text 使用的字体元组"""
+        return (cls.FONTS['family'], size, weight)
     
     @classmethod
     def get_code_font(cls):
         return (cls.FONTS['code_family'], cls.FONTS['code_size'])
+
+    @classmethod
+    def apply_default_font(cls, root) -> str:
+        """在 Tk root 创建后统一中文字体
+
+        1. 从候选列表中选择系统实际存在的中文字体；
+        2. 写入 Theme.FONTS，供 get_font/get_canvas_font 使用；
+        3. 覆盖 customtkinter 的默认字体族，保证所有 CTkFont 都走中文字体。
+
+        必须在最后一次 ctk.set_default_color_theme() 之后、创建任何控件之前调用。
+        """
+        import tkinter.font as tkfont
+
+        try:
+            available = set(tkfont.families(root))
+        except Exception:
+            available = set()
+
+        family = next((f for f in cls.FONT_FAMILY_CANDIDATES if f in available), None)
+        if family is None:
+            family = cls.FONTS['family']
+
+        cls.FONTS['family'] = family
+
+        try:
+            ctk.ThemeManager.theme["CTkFont"]["family"] = family
+        except Exception:
+            pass
+
+        return family
     
     @classmethod
     def get_dark_colors(cls):
@@ -135,9 +177,6 @@ class Theme:
 def init_theme():
     ctk.set_appearance_mode('Dark')
     ctk.set_default_color_theme('blue')
-    
-    try:
-        from ctypes import windll
-        windll.shcore.SetProcessDpiAwareness(1)
-    except:
-        pass
+    # DPI 感知统一由 bt_utils.dpi_awareness.initialize_dpi_awareness() 在导入 GUI 前设置。
+    # 这里再调用 SetProcessDpiAwareness 会与 Per-Monitor V2 冲突，
+    # 导致跨显示器缩放时 customtkinter 的 alpha 保护流程异常（窗口变半透明）。

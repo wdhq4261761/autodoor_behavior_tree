@@ -2860,7 +2860,7 @@ class PropertyPanel(ctk.CTkFrame):
         empty_icon = ctk.CTkLabel(
             empty_frame,
             text="◇",
-            font=("Arial", 32),
+            font=Theme.get_canvas_font(32),
             text_color=self._dark_colors['border']
         )
         empty_icon.pack(pady=(Theme.DIMENSIONS['spacing_xl'], Theme.DIMENSIONS['spacing_md']))
@@ -3198,11 +3198,10 @@ class PropertyPanel(ctk.CTkFrame):
     def _get_preview_images_dir(self) -> str:
         if self.app and hasattr(self.app, 'behavior_tree'):
             editor = self.app.behavior_tree
-            if hasattr(editor, 'project_root') and editor.project_root:
-                images_dir = os.path.join(editor.project_root, "images")
-                if not os.path.exists(images_dir):
-                    os.makedirs(images_dir)
-                return images_dir
+            if getattr(editor, 'project_root', None):
+                preview_dir = os.path.join(editor.project_root, "cache", "preview")
+                os.makedirs(preview_dir, exist_ok=True)
+                return preview_dir
         return None
     
     def _cleanup_old_preview_images(self):

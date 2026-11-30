@@ -18,6 +18,29 @@ PW_RENDERFULLCONTENT = 0x2
 
 SRCCOPY = 0x00CC0020
 
+# 显式声明 64 位句柄类型，避免 ctypes 默认按 int 截断导致 SelectObject/DeleteObject 失效
+user32.GetWindowDC.restype = wintypes.HDC
+user32.GetWindowDC.argtypes = [HWND]
+user32.ReleaseDC.restype = ctypes.c_int
+user32.ReleaseDC.argtypes = [HWND, HDC]
+gdi32.CreateCompatibleDC.restype = wintypes.HDC
+gdi32.CreateCompatibleDC.argtypes = [HDC]
+gdi32.CreateCompatibleBitmap.restype = wintypes.HBITMAP
+gdi32.CreateCompatibleBitmap.argtypes = [HDC, ctypes.c_int, ctypes.c_int]
+gdi32.SelectObject.restype = wintypes.HGDIOBJ
+gdi32.SelectObject.argtypes = [HDC, wintypes.HGDIOBJ]
+gdi32.DeleteObject.restype = ctypes.c_int
+gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+gdi32.DeleteDC.restype = ctypes.c_int
+gdi32.DeleteDC.argtypes = [HDC]
+user32.PrintWindow.restype = ctypes.c_int
+user32.PrintWindow.argtypes = [HWND, HDC, ctypes.c_uint]
+gdi32.GetDIBits.restype = ctypes.c_int
+gdi32.GetDIBits.argtypes = [
+    HDC, HBITMAP, ctypes.c_uint, ctypes.c_uint,
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint,
+]
+
 
 class WindowCapture:
     """窗口捕获类
@@ -97,6 +120,7 @@ class WindowCapture:
         hwndDC = None
         hdcMem = None
         hBitmap = None
+        old_bitmap = None
 
         hwndDC = user32.GetWindowDC(hwnd)
         if not hwndDC:
@@ -111,7 +135,7 @@ class WindowCapture:
             if not hBitmap:
                 return None
 
-            gdi32.SelectObject(hdcMem, hBitmap)
+            old_bitmap = gdi32.SelectObject(hdcMem, hBitmap)
 
             if client_only:
                 flags = PW_CLIENTONLY | PW_RENDERFULLCONTENT
@@ -147,6 +171,10 @@ class WindowCapture:
                 return image
 
         finally:
+            # 位图仍被 DC 选中时 DeleteObject 会失败并造成 GDI 对象泄漏（长时间运行内存暴涨），
+            # 必须先恢复旧位图再删除。
+            if hdcMem and old_bitmap:
+                gdi32.SelectObject(hdcMem, old_bitmap)
             if hBitmap:
                 gdi32.DeleteObject(hBitmap)
             if hdcMem:
@@ -165,6 +193,9 @@ class WindowCapture:
             return full_image.crop((region[0], region[1], region[2], region[3]))
         except Exception:
             return None
+        finally:
+            # crop 会生成新图像，及时释放整窗大图，避免长跑时大对象堆积
+            full_image.close()
 
     @staticmethod
     def capture_by_title(title: str, client_only: bool = False) -> Optional[Image.Image]:

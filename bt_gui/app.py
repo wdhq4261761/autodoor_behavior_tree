@@ -29,6 +29,9 @@ class BehaviorTreeApp(ctk.CTk):
         init_theme()
         
         super().__init__()
+
+        # 必须在创建任何控件之前统一字体，避免 CTk 默认 Roboto 回退到日文字体
+        Theme.apply_default_font(self)
         
         self._dark_colors = Theme.get_dark_colors()
         self._keyfield_active = False
@@ -47,6 +50,7 @@ class BehaviorTreeApp(ctk.CTk):
         
         self._create_ui()
         self._setup_shortcuts()
+        self._install_alpha_guard()
 
         self._restore_last_file()
 
@@ -779,7 +783,64 @@ class BehaviorTreeApp(ctk.CTk):
             thread = threading.Thread(target=_run_ws, daemon=True)
             thread.start()
 
+    def _install_alpha_guard(self):
+        """防止跨显示器 DPI 缩放后主窗口停留在半透明状态
+
+        customtkinter 的 ScalingTracker 在切换 DPI 时会临时把窗口 alpha 设为 0.15，
+        若缩放回调异常或窗口状态变化，恢复步骤会被跳过。主窗口本身从不主动透明，
+        因此这里做兜底恢复。
+        """
+        self._alpha_guard_job = None
+        self._alpha_check_job = None
+        self.bind("<Configure>", self._on_main_window_configure, add="+")
+        self._schedule_alpha_guard()
+
+    def _schedule_alpha_guard(self):
+        self._alpha_guard_job = self.after(1000, self._alpha_guard_tick)
+
+    def _alpha_guard_tick(self):
+        self._check_main_window_alpha()
+        self._schedule_alpha_guard()
+
+    def _on_main_window_configure(self, event):
+        if event.widget is not self:
+            return
+        if self._alpha_check_job is not None:
+            try:
+                self.after_cancel(self._alpha_check_job)
+            except Exception:
+                pass
+        self._alpha_check_job = self.after(300, self._check_main_window_alpha)
+
+    def _check_main_window_alpha(self):
+        self._alpha_check_job = None
+        try:
+            alpha = float(self.attributes("-alpha"))
+            if alpha < 0.99:
+                self.attributes("-alpha", 1.0)
+                LogManager.debug_print(
+                    f"[WARN] 检测到主窗口透明度异常({alpha:.2f})，已恢复为不透明"
+                )
+        except Exception:
+            pass
+
     def _on_close(self):
+        for job in (getattr(self, '_alpha_guard_job', None), getattr(self, '_alpha_check_job', None)):
+            if job is not None:
+                try:
+                    self.after_cancel(job)
+                except Exception:
+                    pass
+
+        if hasattr(self, "script_editor") and self.script_editor.has_unsaved_changes():
+            result = messagebox.askyesnocancel(
+                "保存脚本", "脚本有未保存的修改，是否保存？", parent=self
+            )
+            if result is None:
+                return
+            if result and not self.script_editor._save_script():
+                return
+
         # 停止所有已启动的插件
         if hasattr(self, '_plugin_loader') and self._plugin_loader:
             try:

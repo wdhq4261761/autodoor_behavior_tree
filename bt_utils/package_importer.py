@@ -1,8 +1,11 @@
 import os
 import zipfile
 import shutil
+import tempfile
 from typing import Optional, Tuple
 from datetime import datetime
+
+from bt_utils.safe_write import swap_directory
 
 
 class PackageImporter:
@@ -156,18 +159,28 @@ class PackageImporter:
         project_name = new_name or self.get_project_name(zip_path)
         if not project_name:
             project_name = os.path.splitext(os.path.basename(zip_path))[0]
-        
+
+        # 项目名会拼进 target_dir，必须拒绝路径分隔符、盘符和 . / .. 等越界名称，
+        # 否则恶意包可借 overwrite=True 替换 target_dir 之外的目录。
+        if (
+            not project_name
+            or project_name in (".", "..")
+            or "/" in project_name
+            or "\\" in project_name
+            or os.path.basename(project_name) != project_name
+        ):
+            return False, "无效的项目名称", None
+
         project_root = os.path.join(target_dir, project_name)
         
         if os.path.exists(project_root) and not overwrite:
             return False, "PROJECT_EXISTS", project_root
         
+        staging_root = None
         try:
             os.makedirs(target_dir, exist_ok=True)
-            
-            if os.path.exists(project_root):
-                shutil.rmtree(project_root)
-            
+            staging_root = tempfile.mkdtemp(prefix=".import-", dir=target_dir)
+
             with zipfile.ZipFile(zip_path, 'r') as zipf:
                 zip_root = self.get_project_root_in_zip(zip_path)
 
@@ -182,11 +195,10 @@ class PackageImporter:
                     if not relative_path or relative_path.endswith("/"):
                         continue
 
-                    target_path = os.path.normpath(os.path.join(project_root, relative_path))
-
-                    normalized_root = os.path.normpath(project_root)
-                    if not (target_path.startswith(normalized_root + os.sep) or
-                            target_path == normalized_root):
+                    staging_abs = os.path.abspath(staging_root)
+                    target_path = os.path.normpath(os.path.join(staging_abs, relative_path))
+                    if not (target_path.startswith(staging_abs + os.sep) or
+                            target_path == staging_abs):
                         continue
 
                     os.makedirs(os.path.dirname(target_path), exist_ok=True)
@@ -197,12 +209,18 @@ class PackageImporter:
             # 强制同步 project_info.name = 实际新文件夹名（处理冲突后缀的情况）
             # 确保导入后 project_info.name 与文件夹名一致，避免后续校验弹窗
             from bt_utils.project_manager import ProjectManager
-            ProjectManager.update_project_info_name(project_root, project_name)
+            ProjectManager.update_project_info_name(staging_root, project_name)
+
+            swap_directory(staging_root, project_root)
+            staging_root = None
 
             return True, "", project_root
-            
+
         except Exception as e:
             return False, f"解压失败: {str(e)}", None
+        finally:
+            if staging_root and os.path.exists(staging_root):
+                shutil.rmtree(staging_root, ignore_errors=True)
     
     def generate_new_name(self, base_name: str, target_dir: str) -> str:
         """生成不冲突的新项目名称

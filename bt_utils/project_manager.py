@@ -124,14 +124,21 @@ class ProjectManager:
         except (ValueError, OSError):
             return False
 
-    def create_project(self, name: str, description: str = "") -> None:
+    def create_project(self, name: str, description: str = "", overwrite: bool = False) -> None:
         """
         创建新项目
 
         Args:
             name: 项目名称
             description: 项目描述
+            overwrite: 是否允许覆盖已存在且非空的目录
+
+        Raises:
+            FileExistsError: 目录已存在且非空且 overwrite 为 False
         """
+        if os.path.isdir(self.project_root) and os.listdir(self.project_root) and not overwrite:
+            raise FileExistsError(f"项目目录已存在且非空: {self.project_root}")
+
         os.makedirs(self.project_root, exist_ok=True)
 
         for dir_path in ProjectConstants.PROJECT_INIT_DIRS:

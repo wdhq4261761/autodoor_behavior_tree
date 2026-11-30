@@ -732,9 +732,21 @@ class ScriptTab(ctk.CTkFrame):
         except Exception:
             pass
     
-    def _check_script_modified(self):
-        if self._modified:
-            return askyesno_centered(self.winfo_toplevel(), "保存确认", "当前脚本已修改，是否保存？")
+    def has_unsaved_changes(self) -> bool:
+        return bool(self._modified)
+
+    def _check_script_modified(self) -> bool:
+        """返回 True 表示可以继续（已保存或明确放弃），False 表示取消。"""
+        if not self._modified:
+            return True
+        result = messagebox.askyesnocancel(
+            "保存确认", "当前脚本已修改，是否保存？",
+            parent=self.winfo_toplevel(),
+        )
+        if result is None:
+            return False
+        if result:
+            return self._save_script()
         return True
     
     def _new_script(self):
@@ -753,7 +765,7 @@ class ScriptTab(ctk.CTkFrame):
             self.script_file_path_var.set("未保存")
             self._modified = False
     
-    def _save_script(self):
+    def _save_script(self) -> bool:
         current_path = self.script_file_path_var.get()
         if current_path and current_path != "未保存":
             file_path = current_path
@@ -769,18 +781,21 @@ class ScriptTab(ctk.CTkFrame):
                 title="保存脚本"
             )
         
-        if file_path:
-            try:
-                with open(file_path, "w", encoding="utf-8") as f:
-                    f.write(self.script_text.get(1.0, tk.END))
-                self.script_file_path_var.set(file_path)
-                self.file_path = file_path
-                self.script_file_path_label.configure(text=os.path.basename(file_path))
-                self._modified = False
-                self.script_original_content = self.script_text.get(1.0, tk.END)
-                messagebox.showinfo("成功", f"脚本已保存到: {file_path}")
-            except Exception as e:
-                messagebox.showerror("错误", f"保存脚本失败: {str(e)}")
+        if not file_path:
+            return False
+        try:
+            with open(file_path, "w", encoding="utf-8") as f:
+                f.write(self.script_text.get(1.0, tk.END))
+            self.script_file_path_var.set(file_path)
+            self.file_path = file_path
+            self.script_file_path_label.configure(text=os.path.basename(file_path))
+            self._modified = False
+            self.script_original_content = self.script_text.get(1.0, tk.END)
+            messagebox.showinfo("成功", f"脚本已保存到: {file_path}")
+            return True
+        except Exception as e:
+            messagebox.showerror("错误", f"保存脚本失败: {str(e)}")
+            return False
     
     def _load_script(self):
         if not self._check_script_modified():

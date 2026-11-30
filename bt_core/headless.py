@@ -163,7 +163,8 @@ class HeadlessRunner:
         self._service_registry.register("node", NodeService(self._engine, self._context))
         self._service_registry.register("auth", auth_service)
         self._service_registry.register("async", AsyncExecutor())
-        self._service_registry.start_all()
+        # 业务树由外层 engine.start 唯一启动，排除 tree 服务避免重复启动
+        self._service_registry.start_all(exclude={"tree"})
 
         if settings.get("rest_server.enabled", False):
             from bt_servers.rest_server import RESTServer

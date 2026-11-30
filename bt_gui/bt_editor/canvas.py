@@ -885,7 +885,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                         end_y - 15,
                         text=str(order_num),
                         fill=self._dark_colors['text_secondary'],
-                        font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                        font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                         tags="connection_order"
                     )
                     self.connection_order_items[(parent_id, child_id)] = text_id
@@ -1080,7 +1080,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                             end_y - 15,
                             text=str(order),
                             fill=self._dark_colors['text_secondary'],
-                            font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                            font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                             tags="connection_order"
                         )
                         self.connection_order_items[conn_key] = text_id
@@ -1135,7 +1135,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                 end_y - 15,
                 text=str(order_num),
                 fill=self._dark_colors['text_secondary'],
-                font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                 tags="connection_order"
             )
             self.connection_order_items[conn_key] = text_id
@@ -1208,7 +1208,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
                             end_y - 15,
                             text=str(order),
                             fill=self._dark_colors['text_secondary'],
-                            font=("Arial", max(8, int(10 * self.zoom)), "bold"),
+                            font=Theme.get_canvas_font(max(8, int(10 * self.zoom)), "bold"),
                             tags="connection_order"
                         )
                         self.connection_order_items[conn_key] = text_id
@@ -1532,18 +1532,10 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
             
             self.add_node(node_id, node_type, x, y, name, config, enabled)
         
-        for node_id, node_data in nodes_data.items():
-            children = node_data.get("children", [])
-            for child_info in children:
-                if isinstance(child_info, dict):
-                    child_id = child_info.get("id", "")
-                else:
-                    child_id = child_info
-                if child_id:
-                    self.add_connection(node_id, child_id)
-        
-            if "child" in node_data:
-                self.add_connection(node_id, node_data["child"])
+        from bt_core.serializer import Serializer
+        for parent_id, child_id in Serializer.iter_edges(tree_data):
+            if parent_id in self.nodes and child_id in self.nodes:
+                self.add_connection(parent_id, child_id)
         
         if root_id and root_id in self.nodes:
             self.root_node = root_id
@@ -1601,6 +1593,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
     def get_tree_data(self) -> Dict[str, Any]:
         from bt_core.constants import ProjectConstants
         from bt_core.serializer import Serializer
+        from bt_core.registry import NodeRegistry
 
         nodes_data = {}
 
@@ -1614,7 +1607,7 @@ class BehaviorTreeCanvas(ctk.CTkFrame):
 
             node_dict = {
                 "id": node_id,
-                "type": node.node_type,
+                "type": NodeRegistry.resolve_type(node.node_type),
                 "name": getattr(node, 'name', ''),
                 "enabled": getattr(node, 'enabled', True),
                 "config": node_config,

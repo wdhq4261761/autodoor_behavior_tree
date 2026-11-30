@@ -1,6 +1,7 @@
 """定时调度器 — 支持 cron 表达式和间隔执行"""
+import contextlib
 import os
-import json
+import shutil
 import time
 import threading
 import re
@@ -8,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from bt_utils.json_io import load_json
+from bt_utils.safe_write import atomic_write_json
 
 
 class ScheduleTask:
@@ -117,9 +119,13 @@ class Scheduler:
 
     DATA_DIR = os.path.join(os.path.expanduser("~"), ".autodoor_bt")
     SCHEDULES_FILE = os.path.join(DATA_DIR, "schedules.json")
+    LOCK_RETRY_SECONDS = 0.05
+    LOCK_RETRIES = 100
+    LOCK_STALE_SECONDS = 30.0
 
     def __init__(self):
         self._tasks: Dict[str, ScheduleTask] = {}
+        self._removed_ids: set[str] = set()
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._load()
@@ -135,17 +141,78 @@ class Scheduler:
             except Exception:
                 pass
 
+    @contextlib.contextmanager
+    def _file_lock(self):
+        """以锁文件实现跨进程互斥，超时抛 TimeoutError"""
+        lock_path = self.SCHEDULES_FILE + ".lock"
+        fd = None
+        try:
+            for _ in range(self.LOCK_RETRIES):
+                try:
+                    fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_RDWR)
+                    break
+                except FileExistsError:
+                    # 残留锁（持有进程已崩溃）超过阈值时回收后继续重试
+                    with contextlib.suppress(OSError):
+                        if time.time() - os.path.getmtime(lock_path) > self.LOCK_STALE_SECONDS:
+                            os.remove(lock_path)
+                            continue
+                    time.sleep(self.LOCK_RETRY_SECONDS)
+            else:
+                raise TimeoutError(f"获取调度任务文件锁超时: {lock_path}")
+            yield
+        finally:
+            if fd is not None:
+                os.close(fd)
+                with contextlib.suppress(OSError):
+                    os.unlink(lock_path)
+
+    def _read_disk(self) -> Dict[str, ScheduleTask]:
+        """读取磁盘任务并按 task_id 建索引；文件不存在或损坏时返回空字典"""
+        if not os.path.isfile(self.SCHEDULES_FILE):
+            return {}
+        try:
+            data = load_json(self.SCHEDULES_FILE)
+            tasks = {}
+            for task_data in data.get("tasks", []):
+                task = ScheduleTask.from_dict(task_data)
+                tasks[task.task_id] = task
+            return tasks
+        except Exception:
+            # 保留损坏文件副本，避免后续写盘静默覆盖丢失原始数据
+            backup = (self.SCHEDULES_FILE + ".corrupt-" +
+                      datetime.now().strftime("%Y%m%d%H%M%S"))
+            with contextlib.suppress(OSError):
+                shutil.copy2(self.SCHEDULES_FILE, backup)
+            return {}
+
+    def _reload(self):
+        """补充磁盘上新增的任务，不覆盖本地对象，避免丢失本地未保存状态"""
+        for task_id, task in self._read_disk().items():
+            if task_id in self._tasks or task_id in self._removed_ids:
+                continue
+            self._tasks[task_id] = task
+
     def _save(self):
-        """保存定时任务到文件"""
+        """合并磁盘任务后原子写回，避免抹掉其他 Scheduler 实例的任务"""
         os.makedirs(self.DATA_DIR, exist_ok=True)
-        data = {"tasks": [t.to_dict() for t in self._tasks.values()]}
-        with open(self.SCHEDULES_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+        with self._file_lock():
+            merged = self._read_disk()
+            for task_id in self._removed_ids:
+                merged.pop(task_id, None)
+            for task_id, task in self._tasks.items():
+                if task_id not in self._removed_ids:
+                    merged[task_id] = task
+            data = {"tasks": [t.to_dict() for t in merged.values()]}
+            atomic_write_json(self.SCHEDULES_FILE, data)
+            self._tasks = merged
+            self._removed_ids.clear()
 
     def add_task(self, name: str, tree_file: str, cron=None, interval=None,
                  once=None, headless=True) -> str:
         """添加定时任务"""
         import uuid
+        self._reload()
         if not os.path.isfile(tree_file):
             print(f"[Scheduler] 行为树文件不存在: {tree_file}")
             return ""
@@ -159,8 +226,10 @@ class Scheduler:
         return task_id
 
     def remove_task(self, task_id: str) -> bool:
+        self._reload()
         if task_id in self._tasks:
             del self._tasks[task_id]
+            self._removed_ids.add(task_id)
             self._save()
             return True
         return False
@@ -169,18 +238,29 @@ class Scheduler:
         return list(self._tasks.values())
 
     def enable_task(self, task_id: str) -> bool:
-        if task_id in self._tasks:
-            self._tasks[task_id].enabled = True
-            self._save()
-            return True
-        return False
+        return self._set_enabled(task_id, True)
 
     def disable_task(self, task_id: str) -> bool:
-        if task_id in self._tasks:
-            self._tasks[task_id].enabled = False
-            self._save()
-            return True
-        return False
+        return self._set_enabled(task_id, False)
+
+    def _set_enabled(self, task_id: str, enabled: bool) -> bool:
+        """只改磁盘上该任务的 enabled 字段，避免整条任务被旧快照覆盖"""
+        self._reload()
+        if task_id not in self._tasks:
+            return False
+        with self._file_lock():
+            merged = {tid: task.to_dict() for tid, task in self._read_disk().items()}
+            if task_id in merged:
+                merged[task_id]["enabled"] = enabled
+            else:
+                task = self._tasks[task_id]
+                task.enabled = enabled
+                merged[task_id] = task.to_dict()
+            for tid, task in self._tasks.items():
+                merged.setdefault(tid, task.to_dict())
+            atomic_write_json(self.SCHEDULES_FILE, {"tasks": list(merged.values())})
+            self._tasks = {tid: ScheduleTask.from_dict(d) for tid, d in merged.items()}
+        return True
 
     def run_task_now(self, task_id: str) -> bool:
         """立即执行一次"""
@@ -237,7 +317,11 @@ class Scheduler:
                 if not task.enabled:
                     continue
                 if self._should_run(task, now):
-                    self._execute_task(task)
+                    try:
+                        self._execute_task(task)
+                    except Exception as e:
+                        print(f"[Scheduler] 任务执行失败: {task.name}: {e}")
+                        continue
             # 每 30 秒检查一次
             self._stop_event.wait(30)
 

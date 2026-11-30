@@ -98,6 +98,31 @@ class Serializer:
                     config[key] = normalized
 
     @staticmethod
+    def iter_edges(data: Dict[str, Any]):
+        """按“顶层 connections 优先，否则每节点 children/child”产出有序边。"""
+        nodes = data.get("nodes", {}) or {}
+        connections = data.get("connections") or []
+
+        if connections:
+            for conn in connections:
+                if not isinstance(conn, dict):
+                    continue
+                parent_id = conn.get("parent_id")
+                child_id = conn.get("child_id")
+                if parent_id in nodes and child_id in nodes:
+                    yield parent_id, child_id
+            return
+
+        for node_id, node_data in nodes.items():
+            for child_info in node_data.get("children", []) or []:
+                child_id = child_info.get("id") if isinstance(child_info, dict) else child_info
+                if child_id in nodes:
+                    yield node_id, child_id
+            child_id = node_data.get("child")
+            if child_id in nodes:
+                yield node_id, child_id
+
+    @staticmethod
     def deserialize(data: Dict[str, Any]) -> tuple:
         """从字典反序列化行为树
 
@@ -122,7 +147,6 @@ class Serializer:
             )
 
         nodes_data = data.get("nodes", {})
-        connections = data.get("connections", [])
         root_id = data.get("root_node")
         canvas_state = data.get("canvas", {})
         editor_state = data.get("editor_state", {})
@@ -136,10 +160,7 @@ class Serializer:
             if node:
                 nodes[node_id] = node
 
-        for conn in connections:
-            parent_id = conn["parent_id"]
-            child_id = conn["child_id"]
-
+        for parent_id, child_id in Serializer.iter_edges(data):
             if parent_id in nodes and child_id in nodes:
                 nodes[parent_id].add_child(nodes[child_id])
 

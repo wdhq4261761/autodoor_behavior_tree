@@ -144,7 +144,7 @@ class NodeItem:
             y,
             text=display_name,
             fill=self._dark_colors['text_primary'],
-            font=("Microsoft YaHei", max(8, int(10 * self._zoom)), "bold"),
+            font=Theme.get_canvas_font(max(8, int(10 * self._zoom)), "bold"),
             anchor="center",
             tags=("node_text", self.node_id)
         )
@@ -166,7 +166,7 @@ class NodeItem:
             y,
             text="",
             fill=self._dark_colors['text_secondary'],
-            font=("Arial", max(8, int(10 * self._zoom)), "bold"),
+            font=Theme.get_canvas_font(max(8, int(10 * self._zoom)), "bold"),
             tags=("node_icon", self.node_id),
             state='hidden'
         )
@@ -225,7 +225,7 @@ class NodeItem:
         scaled_available_width = self._scale(available_width)
         
         font_size = max(8, int(10 * self._zoom))
-        font = tkFont.Font(family="Microsoft YaHei", size=font_size, weight="bold")
+        font = tkFont.Font(family=Theme.FONTS['family'], size=font_size, weight="bold")
         
         text_width = font.measure(base_name)
         
@@ -473,7 +473,7 @@ class SubtreeNodeItem(NodeItem):
             y,
             text="▶" if not self._expanded else "▼",
             fill=self._dark_colors['text_primary'],
-            font=("Arial", max(8, int(9 * self._zoom)), "bold"),
+            font=Theme.get_canvas_font(max(8, int(9 * self._zoom)), "bold"),
             anchor="center",
             tags=("subtree_toggle", self.node_id)
         )
@@ -484,7 +484,7 @@ class SubtreeNodeItem(NodeItem):
             y,
             text=display_name,
             fill=self._dark_colors['text_primary'],
-            font=("Microsoft YaHei", max(8, int(10 * self._zoom)), "bold"),
+            font=Theme.get_canvas_font(max(8, int(10 * self._zoom)), "bold"),
             anchor="center",
             tags=("node_text", self.node_id)
         )
@@ -506,7 +506,7 @@ class SubtreeNodeItem(NodeItem):
             y,
             text="",
             fill=self._dark_colors['text_secondary'],
-            font=("Arial", max(8, int(10 * self._zoom)), "bold"),
+            font=Theme.get_canvas_font(max(8, int(10 * self._zoom)), "bold"),
             tags=("node_icon", self.node_id),
             state='hidden'
         )
@@ -745,7 +745,7 @@ class SubtreeNodeItem(NodeItem):
                 preview_bg_y1 + pad / 2 + self._scale(4),
                 text=f"\U0001f4c1 {folder_name}",
                 fill="#8B5CF6",
-                font=("Microsoft YaHei", max(7, int(9 * self._zoom))),
+                font=Theme.get_canvas_font(max(7, int(9 * self._zoom))),
                 anchor="center",
                 tags=(preview_tag,)
             )
@@ -785,7 +785,7 @@ class SubtreeNodeItem(NodeItem):
                 px, py,
                 text=node_name[:8] + ("\u2026" if len(node_name) > 8 else ""),
                 fill=self._dark_colors['text_primary'],
-                font=("Microsoft YaHei", max(7, int(8 * self._zoom))),
+                font=Theme.get_canvas_font(max(7, int(8 * self._zoom))),
                 anchor="center",
                 tags=(preview_tag,)
             )
@@ -847,7 +847,7 @@ class SubtreeNodeItem(NodeItem):
             sx, (bg_y1 + bg_y2) / 2,
             text="[!] 未配置子树路径",
             fill="#F59E0B",
-            font=("Microsoft YaHei", max(8, int(9 * self._zoom))),
+            font=Theme.get_canvas_font(max(8, int(9 * self._zoom))),
             anchor="center",
             tags=(preview_tag,)
         )
