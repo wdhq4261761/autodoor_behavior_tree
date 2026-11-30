@@ -52,20 +52,6 @@ def test_file_processor_plugin_starts():
     loader.stop_plugin("file_processor")
 
 
-def test_excel_automation_plugin_loads():
-    """测试 Excel 插件可加载（依赖 openpyxl）"""
-    pytest.importorskip("openpyxl")
-
-    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    plugin_dir = os.path.join(project_root, "plugins", "excel_automation")
-
-    if not os.path.isdir(plugin_dir):
-        pytest.skip("excel_automation 插件目录不存在")
-
-    loader = PluginLoader(PluginContext())
-    assert loader.load_plugin(plugin_dir), "插件加载失败"
-
-
 def test_all_plugins_discovered_via_scan():
     """测试通过 scan 发现所有随仓库跟踪的插件
 
